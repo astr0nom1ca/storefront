@@ -1,28 +1,34 @@
 import dynamic from 'next/dynamic';
 import { stegaClean } from '@sanity/client/stega';
 import type { ComponentType } from 'react';
+import type { PAGE_BY_SLUG_QUERY_RESULT } from '@/sanity.types';
 
 // Eager-load Hero for immediate LCP
 import HeroSection from './sections/HeroSection';
 
 // Lazy-load below-the-fold sections with lightweight skeleton placeholders to prevent CLS
 const PromoBannerSection = dynamic(() => import('./sections/PromoBannerSection'), {
-  loading: () => <div className="h-64 w-full animate-pulse bg-neutral-100 rounded-xl" />,
+  loading: () => <div className="h-64 w-full animate-pulse rounded-xl bg-neutral-100" />,
 });
 const ShoppableLookSection = dynamic(() => import('./sections/ShoppableLookSection'), {
-  loading: () => <div className="h-96 w-full animate-pulse bg-neutral-100 rounded-xl" />,
+  loading: () => <div className="h-96 w-full animate-pulse rounded-xl bg-neutral-100" />,
 });
 const ProductGridSection = dynamic(() => import('./sections/ProductGridSection'), {
-  loading: () => <div className="h-96 w-full animate-pulse bg-neutral-100 rounded-xl" />,
+  loading: () => <div className="h-96 w-full animate-pulse rounded-xl bg-neutral-100" />,
 });
 const FeaturedStoriesSection = dynamic(() => import('./sections/FeaturedStoriesSection'), {
-  loading: () => <div className="h-80 w-full animate-pulse bg-neutral-100 rounded-xl" />,
+  loading: () => <div className="h-80 w-full animate-pulse rounded-xl bg-neutral-100" />,
 });
 const SplitFeatureSection = dynamic(() => import('./sections/SplitFeatureSection'), {
-  loading: () => <div className="h-80 w-full animate-pulse bg-neutral-100 rounded-xl" />,
+  loading: () => <div className="h-80 w-full animate-pulse rounded-xl bg-neutral-100" />,
 });
 
-const sectionComponents: Record<string, ComponentType<{ data: any }>> = {
+export type PageSections = NonNullable<
+  NonNullable<PAGE_BY_SLUG_QUERY_RESULT>['sections']
+>;
+export type PageSectionItem = PageSections[number];
+
+const sectionComponents: Record<PageSectionItem['_type'], ComponentType<{ data: any }>> = {
   heroBlock: HeroSection,
   promoBannerBlock: PromoBannerSection,
   shoppableLookBlock: ShoppableLookSection,
@@ -53,7 +59,7 @@ function cleanSectionStega<T>(value: T, key?: string): T {
     return (key && NON_DISPLAY_KEYS.has(key) ? stegaClean(value) : value) as T;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => cleanSectionStega(item)) as T;
+    return value.map((item) => cleanSectionStega(item, key)) as T;
   }
   if (value && typeof value === 'object') {
     const cleanedObj: Record<string, unknown> = {};
@@ -65,14 +71,20 @@ function cleanSectionStega<T>(value: T, key?: string): T {
   return value;
 }
 
-export default function SectionDispatcher({ sections }: { sections?: any[] }) {
-  if (!sections || !Array.isArray(sections)) return null;
+export default function SectionDispatcher({
+  sections,
+}: {
+  sections?: PageSections | null;
+}) {
+  if (!sections || !Array.isArray(sections) || sections.length === 0) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col gap-16">
       {sections.map((rawSection, index) => {
         const section = cleanSectionStega(rawSection);
-        const type = section?._type;
+        const type = section?._type as PageSectionItem['_type'] | undefined;
         const Component = type ? sectionComponents[type] : undefined;
 
         if (!Component) {
@@ -82,7 +94,12 @@ export default function SectionDispatcher({ sections }: { sections?: any[] }) {
           return null;
         }
 
-        return <Component key={section._key || section._id || index} data={section} />;
+        const reactKey =
+          typeof section?._key === 'string' && section._key.length > 0
+            ? section._key
+            : `section-${index}`;
+
+        return <Component key={reactKey} data={section} />;
       })}
     </div>
   );

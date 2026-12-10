@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import type { PAGE_BY_SLUG_QUERY_RESULT } from '@/sanity.types';
 import { sanityFetch } from '@/sanity/lib/live';
 import { PAGE_BY_SLUG_QUERY } from '@/sanity/lib/queries';
 import SectionDispatcher from '@/components/SectionDispatcher';
@@ -6,10 +7,12 @@ import SectionDispatcher from '@/components/SectionDispatcher';
 async function HomeContent() {
   'use cache';
 
-  const { data: page } = await sanityFetch({
-    query: PAGE_BY_SLUG_QUERY,
-    params: { slug: 'home' },
-  });
+  const { data } = await sanityFetch({
+      query: PAGE_BY_SLUG_QUERY,
+      params: { slug: 'home' },
+    });
+
+const page = data as PAGE_BY_SLUG_QUERY_RESULT;
 
   if (!page) {
     return (
@@ -21,7 +24,7 @@ async function HomeContent() {
     );
   }
 
-  return <SectionDispatcher sections={page.sections} />;
+return <SectionDispatcher sections={page.sections ?? []} />;
 }
 
 function HomeSkeleton() {
