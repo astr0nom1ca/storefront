@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useStoreUI } from '@/store/useStoreUI';
+import { useFavoritesStore } from '@/store/useFavoritesStore';
 
 interface ProductVariant {
   _key: string;
@@ -19,6 +20,14 @@ const activeProduct = useStoreUI((s) => s.activeProduct);
   const [lastProductId, setLastProductId] = useState<string | null>(null);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(null);
+
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
+  const isSyncingFavorite = useFavoritesStore((s) => s.isSyncing);
+
+  const isFavorited = activeProduct
+    ? favorites.some((f) => f.productId === activeProduct._id)
+    : false;
 
   const currentProductId = activeProduct?._id ?? null;
   if (currentProductId !== lastProductId) {
@@ -247,6 +256,32 @@ const activeProduct = useStoreUI((s) => s.activeProduct);
                 className="w-full rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-300"
               >
                 {isAvailable ? 'Add to Bag' : 'Out of Stock'}
+              </button>
+              <button
+                type="button"
+                disabled={isSyncingFavorite}
+                onClick={() => toggleFavorite(activeProduct)}
+                aria-label={isFavorited ? 'Remove from favourites' : 'Save to favourites'}
+                aria-pressed={isFavorited}
+                className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition ${
+                  isFavorited
+                    ? 'border-rose-600 bg-rose-50 text-rose-600'
+                    : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-900 hover:text-neutral-900'
+                }`}
+              >
+                <svg
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill={isFavorited ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"
+                  />
+                </svg>
               </button>
             </div>
           </div>

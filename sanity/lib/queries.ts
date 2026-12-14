@@ -119,3 +119,17 @@ export const PAGE_BY_SLUG_QUERY = defineQuery(/* groq */ `
     }
   }
 `);
+
+export const NAV_CATEGORIES_QUERY = /* groq */ `
+  *[_type == "category" && !defined(parent)] | order(title asc) {
+    _id,
+    title,
+    "slug": slug.current,
+    description,
+    "children": *[_type == "category" && parent._ref == ^._id] | order(title asc) {
+      _id,
+      title,
+      "slug": slug.current
+    }
+  }
+`;
