@@ -1,9 +1,13 @@
 'use client';
 
+import { useCallback } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { useUser } from '@clerk/nextjs';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { createClient } from '@/utils/supabase/client' 
-interface FavoriteEntry {
+import { useSupabaseClient } from '@/lib/supabase/client';
+
+export interface FavoriteEntry {
   productId: string;
   productSlug?: string | null;
 }
@@ -11,8 +15,15 @@ interface FavoriteEntry {
 interface FavoritesState {
   favorites: FavoriteEntry[];
   isSyncing: boolean;
-  toggleFavorite: (product: { _id: string; slug?: string | { current?: string } | null }) => Promise<void>;
-  setFavoritesFromDb: (rows: Array<{ sanity_product_id: string; product_slug?: string | null }>) => void;
+  loadFavorites: (supabase: SupabaseClient, userId: string) => Promise<void>;
+  toggleFavorite: (
+    product: { _id: string; slug?: string | { current?: string } | null },
+    options?: { supabase?: SupabaseClient | null; userId?: string | null }
+  ) => Promise<void>;
+  setFavoritesFromDb: (
+    rows: Array<{ sanity_product_id: string; product_slug?: string | null }>
+  ) => void;
+  clearFavorites: () => void;
 }
 
 export const useFavoritesStore = create<FavoritesState>()(
@@ -29,47 +40,81 @@ export const useFavoritesStore = create<FavoritesState>()(
           })),
         }),
 
-      toggleFavorite: async (product) => {
+      clearFavorites: () => set({ favorites: [] }),
+
+      loadFavorites: async (supabase, userId) => {
+        if (!userId) return;
+        set({ isSyncing: true });
+        try {
+          const { data, error } = await supabase
+            .from('user_favorites')
+            .select('sanity_product_id, product_slug')
+            .eq('user_id', userId);
+
+          if (error) {
+            console.error('Failed to load favorites:', error.message);
+            return;
+          }
+
+          if (data) {
+            get().setFavoritesFromDb(data);
+          }
+        } finally {
+          set({ isSyncing: false });
+        }
+      },
+
+      toggleFavorite: async (product, options) => {
         const productId = product._id;
         const slug =
           typeof product.slug === 'string'
             ? product.slug
             : product.slug?.current ?? null;
 
-        const exists = get().favorites.some((f) => f.productId === productId);
+        const previousFavorites = get().favorites;
+        const exists = previousFavorites.some((f) => f.productId === productId);
 
         // Optimistic UI update
-        set((state) => ({
+        set({
           favorites: exists
-            ? state.favorites.filter((f) => f.productId !== productId)
-            : [...state.favorites, { productId, productSlug: slug }],
-        }));
+            ? previousFavorites.filter((f) => f.productId !== productId)
+            : [...previousFavorites, { productId, productSlug: slug }],
+        });
 
-        // Sync to Supabase if authenticated
+        const supabase = options?.supabase;
+        const userId = options?.userId;
+
+        // Signed-out users keep local persisted favorites only
+        if (!supabase || !userId) return;
+
         try {
           set({ isSyncing: true });
-          const supabase = createClient();
-          const {
-            data: { user },
-          } = await supabase.auth.getUser();
-
-          if (!user) return;
 
           if (exists) {
-            await supabase
+            const { error } = await supabase
               .from('user_favorites')
               .delete()
-              .eq('user_id', user.id)
+              .eq('user_id', userId)
               .eq('sanity_product_id', productId);
+
+            if (error) {
+              console.error('Failed to remove favorite:', error.message);
+              set({ favorites: previousFavorites });
+            }
           } else {
-            await supabase.from('user_favorites').upsert(
+            const { error } = await supabase.from('user_favorites').upsert(
               {
-                user_id: user.id,
+                user_id: userId,
                 sanity_product_id: productId,
                 product_slug: slug,
               },
               { onConflict: 'user_id,sanity_product_id' }
             );
+
+            if (error) {
+              console.error('Failed to save favorite:', error.message);
+              set({ favorites: previousFavorites });
+            }
           }
         } finally {
           set({ isSyncing: false });
@@ -82,3 +127,40 @@ export const useFavoritesStore = create<FavoritesState>()(
     }
   )
 );
+
+/**
+ * Convenience hook for components & quick-view modals:
+ * automatically supplies the Clerk-authenticated Supabase client and Clerk userId.
+ */
+export function useFavorites() {
+  const supabase = useSupabaseClient();
+  const { user, isLoaded } = useUser();
+  const userId = user?.id ?? null;
+
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const isSyncing = useFavoritesStore((s) => s.isSyncing);
+  const storeToggle = useFavoritesStore((s) => s.toggleFavorite);
+  const storeLoad = useFavoritesStore((s) => s.loadFavorites);
+
+  const toggleFavorite = (
+    product: { _id: string; slug?: string | { current?: string } | null }
+  ) =>
+    storeToggle(product, {
+      supabase,
+      userId,
+    });
+
+  const refreshFavorites = () => {
+    if (!userId) return Promise.resolve();
+    return storeLoad(supabase, userId);
+  };
+
+  return {
+    favorites,
+    isSyncing,
+    isLoaded,
+    userId,
+    toggleFavorite,
+    refreshFavorites,
+  };
+}

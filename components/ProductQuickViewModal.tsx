@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useStoreUI } from '@/store/useStoreUI';
-import { useFavoritesStore } from '@/store/useFavoritesStore';
+import { useFavorites } from '@/store/useFavoritesStore';
 
 interface ProductVariant {
   _key: string;
@@ -14,16 +14,18 @@ interface ProductVariant {
 }
 
 export default function ProductQuickViewModal() {
-const activeProduct = useStoreUI((s) => s.activeProduct);
+  const activeProduct = useStoreUI((s) => s.activeProduct);
   const closeProductModal = useStoreUI((s) => s.closeProductModal);
 
   const [lastProductId, setLastProductId] = useState<string | null>(null);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(null);
 
-  const favorites = useFavoritesStore((s) => s.favorites);
-  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
-  const isSyncingFavorite = useFavoritesStore((s) => s.isSyncing);
+  const {
+    favorites,
+    toggleFavorite,
+    isSyncing: isSyncingFavorite,
+  } = useFavorites();
 
   const isFavorited = activeProduct
     ? favorites.some((f) => f.productId === activeProduct._id)
@@ -241,19 +243,18 @@ const activeProduct = useStoreUI((s) => s.activeProduct);
             </div>
 
             {/* Action Footer */}
-            <div className="mt-6 flex flex-col gap-2.5 pt-4 border-t border-neutral-100">
+            <div className="mt-6 flex items-center gap-2.5 border-t border-neutral-100 pt-4">
               <button
                 type="button"
                 disabled={!isAvailable}
                 onClick={() => {
-                  // Wire to your cart store / Paystack checkout flow here
                   console.log('Add to cart:', {
                     productId: activeProduct._id,
                     variantKey: activeVariant?._key ?? null,
                     price: displayPrice,
                   });
                 }}
-                className="w-full rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-300"
+                className="flex-1 rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-300"
               >
                 {isAvailable ? 'Add to Bag' : 'Out of Stock'}
               </button>

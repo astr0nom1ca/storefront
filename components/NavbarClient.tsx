@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { stegaClean } from '@sanity/client/stega';
 import { useCartStore } from '@/store/useCartStore';
+import NavbarAuth from './NavbarAuth';
 
 export interface NavCategory {
   _id: string;
@@ -166,8 +167,10 @@ export default function NavbarClient({
           </Link>
         </nav>
 
-        {/* Right: Account / Search / Cart Actions */}
-        <div className="flex items-center gap-2">
+{/* Right: Account / Search / Cart Actions */}
+        <div className="flex items-center gap-3">
+          <NavbarAuth />
+
           <button
             type="button"
             onClick={openCart}
