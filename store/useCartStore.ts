@@ -20,6 +20,7 @@ interface CartState {
   openCart: () => void;
   closeCart: () => void;
   addItem: (item: Omit<CartItem, 'key' | 'quantity'>, qty?: number) => void;
+  updateQuantity: (key: string, quantity: number) => void;
   removeItem: (key: string) => void;
   clearCart: () => void;
 }
@@ -46,6 +47,17 @@ export const useCartStore = create<CartState>()(
           return {
             items: [...state.items, { ...newItem, key, quantity: qty }],
             isCartOpen: true,
+          };
+        }),
+      updateQuantity: (key, quantity) =>
+        set((state) => {
+          if (quantity <= 0) {
+            return { items: state.items.filter((i) => i.key !== key) };
+          }
+          return {
+            items: state.items.map((i) =>
+              i.key === key ? { ...i, quantity } : i
+            ),
           };
         }),
       removeItem: (key) =>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useStoreUI } from '@/store/useStoreUI';
 import { useFavorites } from '@/store/useFavoritesStore';
+import { useCartStore } from '@/store/useCartStore';
 
 interface ProductVariant {
   _key: string;
@@ -20,6 +21,7 @@ export default function ProductQuickViewModal() {
   const [lastProductId, setLastProductId] = useState<string | null>(null);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(null);
+  const addItem = useCartStore((s) => s.addItem);
 
   const {
     favorites,
@@ -248,12 +250,16 @@ export default function ProductQuickViewModal() {
                 type="button"
                 disabled={!isAvailable}
                 onClick={() => {
-                  console.log('Add to cart:', {
-                    productId: activeProduct._id,
-                    variantKey: activeVariant?._key ?? null,
-                    price: displayPrice,
-                  });
-                }}
+                    addItem({
+                        productId: activeProduct._id,
+                        variantKey: activeVariant?._key ?? null,
+                        title: activeProduct.title,
+                        variantName: activeVariant?.name ?? null,
+                        price: displayPrice ?? 0,
+                        imageUrl: currentImage?.asset?.url ?? null,
+                      });
+                      closeProductModal();
+                    }}
                 className="flex-1 rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:bg-neutral-300"
               >
                 {isAvailable ? 'Add to Bag' : 'Out of Stock'}

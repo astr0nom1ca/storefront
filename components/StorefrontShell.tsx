@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import ProductQuickViewModal from '@/components/ProductQuickViewModal';
+import CartDrawer from '@/components/CartDrawer';
 
 function Chrome({ navbar }: { navbar: React.ReactNode }) {
   const pathname = usePathname() ?? '';
@@ -14,6 +15,7 @@ function Chrome({ navbar }: { navbar: React.ReactNode }) {
     <>
       {navbar}
       <ProductQuickViewModal />
+      <CartDrawer />
     </>
   );
 }
