@@ -11,6 +11,9 @@ importers:
       '@clerk/nextjs':
         specifier: ^7.12.0
         version: 7.12.0(next@16.5.0(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@sanity/client':
+        specifier: ^8.18.0
+        version: 8.18.0
       '@sanity/image-url':
         specifier: ^2.2.0
         version: 2.2.0
@@ -45,9 +48,6 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.3)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
-      '@sanity/client':
-        specifier: ^8.18.0
-        version: 8.18.0
       '@tailwindcss/turbopack':
         specifier: 4.3.3
         version: 4.3.3
