@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { stegaClean } from '@sanity/client/stega';
+import { stegaClean } from 'next-sanity';
 import { useCartStore } from '@/store/useCartStore';
 import NavbarAuth from './NavbarAuth';
 
