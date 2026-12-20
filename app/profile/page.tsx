@@ -1,11 +1,12 @@
 // app/profile/page.tsx
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { currentUser } from '@clerk/nextjs/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { client } from '@/sanity/lib/client'; // adjust to your Sanity client import
-import { FavoriteButton }from '@/components/FavouriteButton'
+import { client } from '@/sanity/lib/client';
+import { FavoriteButton } from '@/components/FavouriteButton';
 
 const SAVED_PRODUCTS_QUERY = `*[_type == "product" && _id in $ids]{
   _id,
@@ -24,13 +25,35 @@ const SAVED_PRODUCTS_QUERY = `*[_type == "product" && _id in $ids]{
   }
 }`;
 
-export default async function ProfilePage() {
+function ProfileSkeleton() {
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex items-center gap-4 border-b border-neutral-200 pb-8">
+        <div className="h-16 w-16 animate-pulse rounded-full bg-neutral-200" />
+        <div className="space-y-2">
+          <div className="h-6 w-40 animate-pulse rounded bg-neutral-200" />
+          <div className="h-4 w-56 animate-pulse rounded bg-neutral-100" />
+        </div>
+      </div>
+      <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-72 animate-pulse rounded-2xl border border-neutral-200 bg-neutral-100"
+          />
+        ))}
+      </div>
+    </main>
+  );
+}
+
+async function ProfileContent() {
   const user = await currentUser();
   if (!user) {
     redirect('/sign-in');
   }
 
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data: favoriteRows, error } = await supabase
     .from('user_favorites')
     .select('sanity_product_id, product_slug, created_at')
@@ -167,7 +190,7 @@ export default async function ProfilePage() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-neutral-100">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-neutral-100 pt-3">
                     <Link
                       href={`/products/${product.slug}`}
                       className="text-xs font-medium text-neutral-700 underline-offset-4 hover:text-neutral-900 hover:underline"
@@ -183,5 +206,13 @@ export default async function ProfilePage() {
         )}
       </section>
     </main>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<ProfileSkeleton />}>
+      <ProfileContent />
+    </Suspense>
   );
 }
