@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useCartStore } from '@/store/useCartStore';
 
@@ -11,6 +11,9 @@ export default function CartDrawer() {
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
   const clearCart = useCartStore((s) => s.clearCart);
+
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce(
@@ -34,6 +37,45 @@ export default function CartDrawer() {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isCartOpen, closeCart]);
+
+  const handleCheckout = async () => {
+    setCheckoutError(null);
+    setIsCheckingOut(true);
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: items.map((item) => ({
+            productId: item.productId,
+            variantKey: item.variantKey,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+
+      const data = (await res.json()) as {
+        authorizationUrl?: string;
+        error?: string;
+      };
+
+      if (res.status === 401) {
+        setCheckoutError('Please sign in to complete checkout.');
+        return;
+      }
+
+      if (!res.ok || !data.authorizationUrl) {
+        setCheckoutError(data.error ?? 'Could not start checkout.');
+        return;
+      }
+
+      window.location.href = data.authorizationUrl;
+    } catch {
+      setCheckoutError('Network error starting checkout.');
+    } finally {
+      setIsCheckingOut(false);
+    }
+  };
 
   if (!isCartOpen) return null;
 
@@ -179,15 +221,19 @@ export default function CartDrawer() {
               Shipping calculated at checkout.
             </p>
 
+            {checkoutError && (
+              <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {checkoutError}
+              </p>
+            )}
+
             <button
               type="button"
-              onClick={() => {
-                // Wire to POST /api/checkout (Paystack) next
-                console.log('Proceed to checkout:', { items, subtotal });
-              }}
-              className="mt-4 w-full rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800"
+              onClick={handleCheckout}
+              disabled={isCheckingOut}
+              className="mt-4 w-full rounded-xl bg-neutral-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Proceed to Checkout
+              {isCheckingOut ? 'Redirecting to Paystack...' : 'Proceed to Checkout'}
             </button>
 
             <button
