@@ -1,5 +1,5 @@
 import dynamic from 'next/dynamic';
-import { stegaClean } from '@sanity/client/stega';
+import { stegaClean } from 'next-sanity';
 import type { ComponentType } from 'react';
 import type { PAGE_BY_SLUG_QUERY_RESULT } from '@/sanity.types';
 
