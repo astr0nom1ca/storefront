@@ -1,56 +1,60 @@
 'use client';
 
-import { Show, SignInButton, UserButton } from '@clerk/nextjs';
-import Link from 'next/link';
-import { useCartStore } from '@/store/useCartStore';
+import { Show, SignInButton, SignUpButton, UserButton } from '@clerk/nextjs';
 
 export default function NavbarAuth() {
-  const openCart = useCartStore((s) => s.openCart);
-  const totalItems = useCartStore((s) =>
-    s.items.reduce((sum, item) => sum + item.quantity, 0)
-  );
-
   return (
     <div className="flex items-center gap-3">
-      <button
-        type="button"
-        onClick={openCart}
-        aria-label="Open shopping bag"
-        className="relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-neutral-800 transition hover:bg-neutral-100"
-      >
-        Bag
-        {totalItems > 0 && (
-          <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-neutral-900 px-1 text-[11px] font-semibold text-white">
-            {totalItems}
-          </span>
-        )}
-      </button>
-
       <Show when="signed-out">
         <SignInButton mode="modal">
           <button
             type="button"
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-800"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900"
           >
             Log in
           </button>
         </SignInButton>
+
+        <SignUpButton mode="modal">
+          <button
+            type="button"
+            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-800"
+          >
+            Sign up
+          </button>
+        </SignUpButton>
       </Show>
 
       <Show when="signed-in">
-        <Link
-          href="/profile"
-          className="text-sm font-medium text-neutral-700 transition hover:text-neutral-900"
-        >
-          Saved
-        </Link>
         <UserButton
           appearance={{
             elements: {
               avatarBox: 'h-9 w-9',
             },
           }}
-        />
+        >
+          <UserButton.MenuItems>
+            <UserButton.Link
+              label="Profile"
+              labelIcon={
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth={1.8}
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"
+                  />
+                </svg>
+              }
+              href="/profile"
+            />
+          </UserButton.MenuItems>
+        </UserButton>
       </Show>
     </div>
   );
