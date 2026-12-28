@@ -62,6 +62,51 @@ export const PAGE_BY_SLUG_QUERY = defineQuery(/* groq */ `
         }
       },
 
+_type == "promoBannerCarouselBlock" => {
+        heading,
+        autoplay,
+        intervalSeconds,
+        showCountdown,
+        "slides": coalesce(
+          slides[]->[isActive == true]{
+            _id,
+            title,
+            "slug": slug.current,
+            badgeText,
+            tagline,
+            isActive,
+            endsAt,
+            bannerImage { alt, asset->{ _id, url, metadata { lqip, dimensions } } },
+            mobileBannerImage { alt, asset->{ _id, url, metadata { lqip, dimensions } } }
+          },
+          *[_type == "promo" && isActive == true] | order(_createdAt desc){
+            _id,
+            title,
+            "slug": slug.current,
+            badgeText,
+            tagline,
+            isActive,
+            endsAt,
+            bannerImage { alt, asset->{ _id, url, metadata { lqip, dimensions } } },
+            mobileBannerImage { alt, asset->{ _id, url, metadata { lqip, dimensions } } }
+          }
+        )
+      },
+
+      _type == "countdownTimerBlock" => {
+        label,
+        endsAt,
+        ctaLabel,
+        ctaHref,
+        expiredBehavior,
+        expiredMessage,
+        linkedPromo->{
+          _id,
+          title,
+          "slug": slug.current
+        }
+      },
+
       // 3. Shoppable Look Showcase Block (dereferences full outfit + stacked products)
       _type == "shoppableLookBlock" => {
         heading,
