@@ -1,9 +1,8 @@
 // app/checkout/success/page.tsx
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { auth } from '@clerk/nextjs/server';
 import { createClient } from '@supabase/supabase-js';
-
-export const dynamic = 'force-dynamic';
 
 function getSupabaseAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -14,7 +13,7 @@ function getSupabaseAdmin() {
   });
 }
 
-export default async function CheckoutSuccessPage({
+async function OrderStatusContent({
   searchParams,
 }: {
   searchParams: Promise<{ reference?: string; trxref?: string }>;
@@ -46,7 +45,7 @@ export default async function CheckoutSuccessPage({
   }
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
+    <>
       <h1 className="text-2xl font-semibold">
         {status === 'paid' ? 'Payment confirmed' : 'Checking your order'}
       </h1>
@@ -65,6 +64,20 @@ export default async function CheckoutSuccessPage({
           {totalAmount !== null ? ` · ${currency} ${totalAmount}` : ''}
         </p>
       )}
+    </>
+  );
+}
+
+export default function CheckoutSuccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reference?: string; trxref?: string }>;
+}) {
+  return (
+    <main className="mx-auto max-w-xl px-6 py-16">
+      <Suspense fallback={<p className="text-sm text-neutral-600">Checking your order...</p>}>
+        <OrderStatusContent searchParams={searchParams} />
+      </Suspense>
 
       <div className="mt-8 flex gap-4 text-sm">
         <Link href="/orders" className="underline">
