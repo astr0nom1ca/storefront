@@ -1,4 +1,5 @@
 // app/api/checkout/route.ts
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { createClient } from '@supabase/supabase-js';
@@ -25,7 +26,7 @@ const CHECKOUT_PRODUCTS_QUERY = `*[_type == "product" && _id in $ids]{
   _id,
   title,
   price,
-  variants[]{ _key, name, price }
+  variants[]{ _key, name, priceOverride }
 }`;
 
 function getSupabaseAdmin() {
@@ -66,12 +67,11 @@ export async function POST(req: Request) {
     }
 
     // Normalize quantities & deduplicate requested product IDs
-    const normalized = requestedItems
-      .map((item) => ({
-        productId: String(item.productId),
-        variantKey: item.variantKey ?? null,
-        quantity: Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1))),
-      }));
+    const normalized = requestedItems.map((item) => ({
+      productId: String(item.productId),
+      variantKey: item.variantKey ?? null,
+      quantity: Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1))),
+    }));
 
     const uniqueIds = Array.from(new Set(normalized.map((i) => i.productId)));
     const sanityProducts = await sanityClient.fetch<
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
         _id: string;
         title: string;
         price?: number;
-        variants?: Array<{ _key: string; name?: string; price?: number }>;
+        variants?: Array<{ _key: string; name?: string; priceOverride?: number | null }>;
       }>
     >(CHECKOUT_PRODUCTS_QUERY, { ids: uniqueIds });
 
@@ -96,7 +96,7 @@ export async function POST(req: Request) {
         ? product.variants?.find((v) => v._key === reqItem.variantKey)
         : null;
 
-      const unitPrice = Number(variant?.price ?? product.price ?? 0);
+      const unitPrice = Number(variant?.priceOverride ?? product.price ?? 0);
       if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
         throw new Error(`Invalid price for product: ${product.title}`);
       }
@@ -119,23 +119,55 @@ export async function POST(req: Request) {
     const currency = 'NGN';
     const supabaseAdmin = getSupabaseAdmin();
 
-    const { data: order, error: orderError } = await supabaseAdmin
-      .from('orders')
-      .insert({
-        user_id: userId,
-        total_amount: totalAmount,
-        currency,
-        status: 'pending',
-        shipping_address: body.shippingAddress ?? null,
-        items_snapshot: itemsSnapshot,
-        payment_gateway_reference: reference,
-        payment_provider: 'paystack',
-      })
-      .select('id, payment_gateway_reference')
-      .single();
+    const { data: existingPending, error: existingPendingError } =
+      await supabaseAdmin
+        .from('orders')
+        .select('id, payment_gateway_reference')
+        .eq('user_id', userId)
+        .eq('status', 'pending')
+        .eq('currency', currency)
+        .eq('total_amount', totalAmount)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+    if (existingPendingError) {
+      console.error('Pending order lookup failed:', existingPendingError.message);
+      return NextResponse.json(
+        { error: 'Failed to check existing order' },
+        { status: 500 }
+      );
+    }
+
+    const { data: order, error: orderError } = existingPending
+      ? await supabaseAdmin
+          .from('orders')
+          .update({
+            payment_gateway_reference: reference,
+            shipping_address: body.shippingAddress ?? null,
+            items_snapshot: itemsSnapshot,
+            payment_provider: 'paystack',
+          })
+          .eq('id', existingPending.id)
+          .select('id, payment_gateway_reference')
+          .single()
+      : await supabaseAdmin
+          .from('orders')
+          .insert({
+            user_id: userId,
+            total_amount: totalAmount,
+            currency,
+            status: 'pending',
+            shipping_address: body.shippingAddress ?? null,
+            items_snapshot: itemsSnapshot,
+            payment_gateway_reference: reference,
+            payment_provider: 'paystack',
+          })
+          .select('id, payment_gateway_reference')
+          .single();
 
     if (orderError || !order) {
-      console.error('Order insert failed:', orderError?.message);
+      console.error('Order upsert failed:', orderError?.message);
       return NextResponse.json(
         { error: 'Failed to create order' },
         { status: 500 }
@@ -199,6 +231,7 @@ export async function POST(req: Request) {
       orderId: order.id,
     });
   } catch (err) {
+    console.error('Checkout route error:', err);
     const message = err instanceof Error ? err.message : 'Checkout error';
     return NextResponse.json({ error: message }, { status: 400 });
   }
