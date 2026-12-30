@@ -198,7 +198,7 @@ export async function POST(req: Request) {
           amount: amountInKobo,
           currency,
           reference,
-          callback_url: `${appUrl}/checkout/success?reference=${encodeURIComponent(reference)}`,
+          callback_url: `${appUrl}/checkout/success`,
           metadata: {
             order_id: order.id,
             user_id: userId,

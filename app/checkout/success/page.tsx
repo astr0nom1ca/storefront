@@ -20,7 +20,8 @@ async function OrderStatusContent({
 }) {
   const { userId } = await auth();
   const params = await searchParams;
-  const reference = params.reference ?? params.trxref ?? null;
+  const rawRef = params.reference ?? params.trxref ?? null;
+  const reference = Array.isArray(rawRef) ? rawRef[0] : rawRef;
 
   let status: string | null = null;
   let totalAmount: number | null = null;
